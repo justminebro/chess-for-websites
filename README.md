@@ -3,4 +3,4 @@ GATEKEEP THIS AT ALL COSTS I don't want it taken down and that might happen if i
 
 Tutorial:
 
-Embed https://justminebro.github.io/moto-x3m-for-websites/ to your website and also you can just play straight from there
+Embed https://justminebro.github.io/chess-for-websites/ to your website and also you can just play straight from there DOESNT WORK RIGHT NOW!!!!!!!!! gotta fix this 
