@@ -1,369 +1,121 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Chess Study</title>
-  <style>
-    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
-    body {
-      margin: 0; background: #1e1e24; color: #f4f4f6;
-      display: flex; flex-direction: column; align-items: center; justify-content: center;
-      min-height: 100vh; padding: 16px;
-    }
-    .controls {
-      display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center;
-      margin-bottom: 14px; background: #2b2b36; padding: 10px 16px; border-radius: 10px;
-    }
-    select, button {
-      padding: 8px 12px; border-radius: 6px; border: 1px solid #444;
-      background: #1e1e24; color: #fff; font-size: 14px; cursor: pointer;
-    }
-    button:hover { background: #3b3b4a; }
-    #status {
-      font-weight: 600; font-size: 16px; margin-bottom: 12px;
-      padding: 6px 14px; border-radius: 6px; background: #2b2b36;
-    }
-    #board {
-      display: grid; grid-template-columns: repeat(8, 1fr);
-      width: min(88vw, 520px); height: min(88vw, 520px);
-      border: 4px solid #3c3c4a; border-radius: 6px; overflow: hidden; user-select: none;
-    }
-    .sq {
-      display: flex; align-items: center; justify-content: center;
-      font-size: clamp(28px, 7vw, 46px); cursor: pointer; position: relative;
-    }
-    .light { background: #eeeed2; color: #111; }
-    .dark { background: #769656; color: #111; }
-    .selected { background: #f6f669 !important; }
-    .last-move { background: rgba(255, 255, 51, 0.45) !important; }
-    .hint::after {
-      content: ""; width: 28%; height: 28%; border-radius: 50%;
-      background: rgba(0, 0, 0, 0.25); position: absolute;
-    }
-    .capture-hint { box-shadow: inset 0 0 0 4px rgba(220, 40, 40, 0.65); }
-    .white-piece { color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,0.85), 0 0 1px #000; }
-    .black-piece { color: #181818; text-shadow: 0 1px 1px rgba(255,255,255,0.3); }
-  </style>
+    <meta charset="UTF-8" />
+    <title>Stockfish Web GUI - By BoldChess.com</title>
+    <meta name="description"
+        content="Play and analyze chess against the free, open-source Stockfish 19 engine, running entirely in your browser. Adjustable skill level, Elo, and depth, real-time evaluation, and multiple board themes." />
+    <link rel="icon" href="./favicon.png">
+    <meta name="theme-color" content="#1a1a2e" />
+    <meta name="viewport" content="width=device-width, user-scalable=yes, initial-scale=1.0" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Stockfish Web GUI - By BoldChess.com" />
+    <meta property="og:description"
+        content="Play and analyze chess against the free, open-source Stockfish 19 engine, running entirely in your browser." />
+    <meta property="og:image" content="https://raw.githubusercontent.com/LabinatorSolutions/stockfish-chess-web-gui/master/public/icon-512.png" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="Stockfish Web GUI - By BoldChess.com" />
+    <meta name="twitter:description"
+        content="Play and analyze chess against the free, open-source Stockfish 19 engine, running entirely in your browser." />
+    <meta name="twitter:image" content="https://raw.githubusercontent.com/LabinatorSolutions/stockfish-chess-web-gui/master/public/icon-512.png" />
+    <link rel="stylesheet" href="./src/style.css" />
 </head>
+
 <body>
+    <main class="container-fluid">
+        <h1>Stockfish Chess Web GUI</h1>
+        <p>For <a href="https://boldchess.com" rel="noopener noreferrer">BoldChess.com</a> | Project by <a
+                href="https://labinator.com" rel="noopener noreferrer">Labinator.com</a>
+            <button type="button" id="btn-theme-toggle" class="btn btn-sm btn-outline-secondary ms-2"
+                aria-label="Toggle dark mode" title="Toggle dark mode">
+                <i class="fas fa-moon"></i>
+            </button>
+        </p>
+        <div id="move-announcer" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
+        <div id="console-container" class="mb-3">
+            <div class="row chess-console">
+                <div class="chess-console-center col-xl-7 order-xl-2 col-lg-8 order-lg-1 order-md-1 col-md-12">
+                    <div class="chess-console-board grow"></div>
+                    <div
+                        class="control-buttons buttons-grid mt-2 d-flex gap-1 flex-wrap justify-content-center">
+                    </div>
+                </div>
+                <div
+                    class="chess-console-right chess-console-left col-xl-3 order-xl-3 col-lg-4 order-lg-2 col-md-8 order-md-3">
+                    <div class="engine-state mb-2"></div>
+                    <div id="analysis-output"></div>
+                    <div class="mb-2">
+                        <strong>Move History</strong>
+                    </div>
+                    <div class="chess-console-history mb-2"></div>
+                    <div class="chess-console-captured mb-2"></div>
+                    <div class="chess-console-notifications mb-4"></div>
+                </div>
+            </div>
+        </div>
 
-  <div class="controls">
-    <select id="mode">
-      <option value="bot">1v1 vs Bot</option>
-      <option value="irl">1v1 Pass & Play (IRL)</option>
-    </select>
-    <select id="difficulty">
-      <option value="1">Bot: Easy</option>
-      <option value="2" selected>Bot: Medium</option>
-      <option value="3">Bot: Hard</option>
-    </select>
-    <label style="font-size:13px; display:flex; align-items:center; gap:5px; cursor:pointer;">
-      <input type="checkbox" id="autoFlip" checked /> Auto-flip (IRL)
-    </label>
-    <button id="newBtn">New Game</button>
-    <button id="undoBtn">Undo</button>
-  </div>
+    </main>
+    <script type="module" src="./src/main.js"></script>
 
-  <div id="status">White to move</div>
-  <div id="board"></div>
+    <!-- Game Setup Modal -->
+    <div class="modal fade" id="setupModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Game Setup & Import</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <ul class="nav nav-tabs mb-3" id="setupTabs">
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link active" id="fen-tab" data-bs-toggle="tab" data-bs-target="#fen-pane"
+                                type="button" role="tab">FEN</button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link" id="pgn-tab" data-bs-toggle="tab" data-bs-target="#pgn-pane"
+                                type="button" role="tab">PGN</button>
+                        </li>
+                    </ul>
+                    <div class="tab-content">
+                        <!-- FEN Tab -->
+                        <div class="tab-pane fade show active" id="fen-pane" role="tabpanel">
+                            <label for="fen-text" class="form-label">FEN String</label>
+                            <div class="input-group mb-3">
+                                <input type="text" class="form-control" id="fen-text" placeholder="Paste FEN here...">
+                                <button class="btn btn-outline-secondary" type="button" id="btn-copy-fen">Copy</button>
+                                <button class="btn btn-primary" type="button" id="btn-load-fen">Load FEN</button>
+                            </div>
+                        </div>
+                        <!-- PGN Tab -->
+                        <div class="tab-pane fade" id="pgn-pane" role="tabpanel">
+                            <label for="pgn-text" class="form-label">PGN</label>
+                            <textarea class="form-control mb-3" id="pgn-text" rows="5"
+                                placeholder="Paste PGN here..."></textarea>
+                            <div class="d-flex justify-content-end gap-2">
+                                <button class="btn btn-outline-secondary" type="button" id="btn-copy-pgn">Copy
+                                    PGN</button>
+                                <button class="btn btn-primary" type="button" id="btn-load-pgn">Load PGN</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- Toast Container -->
+    <div class="toast-container position-fixed bottom-0 end-0 p-3">
+        <div id="notificationToast" class="toast" role="alert" aria-live="assertive" aria-atomic="true">
+            <div class="toast-header">
+                <strong class="me-auto">Notification</strong>
+                <button type="button" class="btn-close" data-bs-dismiss="toast" aria-label="Close"></button>
+            </div>
+            <div class="toast-body" id="toastMessage">
+                Action successful.
+            </div>
+        </div>
+    </div>
+</body>
 
-<script>
-const PIECES = {
-  P:'♟', R:'♜', N:'♞', B:'♝', Q:'♛', K:'♚',
-  p:'♟', r:'♜', n:'♞', b:'♝', q:'♛', k:'♚'
-};
-const VALS = { p:100, n:320, b:330, r:500, q:900, k:20000 };
-
-let board = [], turn = 'w', selected = null, legalMoves = [], history = [], lastMove = null, flipped = false;
-let castling = { K:true, Q:true, k:true, q:true }, ep = null;
-
-function initGame() {
-  const start = [
-    'rnbqkbnr',
-    'pppppppp',
-    '........',
-    '........',
-    '........',
-    '........',
-    'PPPPPPPP',
-    'RNBQKBNR'
-  ];
-  board = start.map(r => r.split(''));
-  turn = 'w'; selected = null; legalMoves = []; history = []; lastMove = null;
-  castling = { K:true, Q:true, k:true, q:true }; ep = null; flipped = false;
-  render();
-}
-
-const isWhite = p => p >= 'A' && p <= 'Z';
-const isBlack = p => p >= 'a' && p <= 'z';
-const sideOf = p => p === '.' ? null : (isWhite(p) ? 'w' : 'b');
-const inBounds = (r, c) => r >= 0 && r < 8 && c >= 0 && c < 8;
-
-function cloneState() {
-  return {
-    board: board.map(r => [...r]), turn,
-    castling: { ...castling }, ep: ep ? [...ep] : null,
-    lastMove: lastMove ? { ...lastMove } : null
-  };
-}
-
-function restoreState(s) {
-  board = s.board.map(r => [...r]); turn = s.turn;
-  castling = { ...s.castling }; ep = s.ep ? [...s.ep] : null;
-  lastMove = s.lastMove ? { ...s.lastMove } : null;
-}
-
-function pseudoMoves(b, r, c, cast, epSq) {
-  const p = b[r][c];
-  if (p === '.') return [];
-  const side = sideOf(p), moves = [], t = p.toLowerCase();
-  const add = (nr, nc, extra = {}) => moves.push({ from:[r,c], to:[nr,nc], ...extra });
-
-  if (t === 'p') {
-    const dir = side === 'w' ? -1 : 1, startRow = side === 'w' ? 6 : 1, promRow = side === 'w' ? 0 : 7;
-    if (inBounds(r+dir, c) && b[r+dir][c] === '.') {
-      add(r+dir, c, { prom: r+dir === promRow });
-      if (r === startRow && b[r+2*dir][c] === '.') add(r+2*dir, c, { double:true });
-    }
-    for (const dc of [-1, 1]) {
-      const nr = r+dir, nc = c+dc;
-      if (!inBounds(nr, nc)) continue;
-      if (b[nr][nc] !== '.' && sideOf(b[nr][nc]) !== side) add(nr, nc, { prom: nr === promRow });
-      if (epSq && epSq[0] === nr && epSq[1] === nc) add(nr, nc, { enPassant:true });
-    }
-  } else if (t === 'n') {
-    for (const [dr,dc] of [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]]) {
-      const nr = r+dr, nc = c+dc;
-      if (inBounds(nr, nc) && sideOf(b[nr][nc]) !== side) add(nr, nc);
-    }
-  } else if (t === 'k') {
-    for (let dr=-1; dr<=1; dr++) for (let dc=-1; dc<=1; dc++) {
-      if (!dr && !dc) continue;
-      const nr = r+dr, nc = c+dc;
-      if (inBounds(nr, nc) && sideOf(b[nr][nc]) !== side) add(nr, nc);
-    }
-    if (side === 'w' && r === 7 && c === 4) {
-      if (cast.K && b[7][5]==='.' && b[7][6]==='.') add(7, 6, { castle:'K' });
-      if (cast.Q && b[7][3]==='.' && b[7][2]==='.' && b[7][1]==='.') add(7, 2, { castle:'Q' });
-    }
-    if (side === 'b' && r === 0 && c === 4) {
-      if (cast.k && b[0][5]==='.' && b[0][6]==='.') add(0, 6, { castle:'k' });
-      if (cast.q && b[0][3]==='.' && b[0][2]==='.' && b[0][1]==='.') add(0, 2, { castle:'q' });
-    }
-  } else {
-    const dirs = t === 'r' ? [[1,0],[-1,0],[0,1],[0,-1]]
-               : t === 'b' ? [[1,1],[1,-1],[-1,1],[-1,-1]]
-               : [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
-    for (const [dr,dc] of dirs) {
-      let nr = r+dr, nc = c+dc;
-      while (inBounds(nr, nc)) {
-        if (b[nr][nc] === '.') add(nr, nc);
-        else { if (sideOf(b[nr][nc]) !== side) add(nr, nc); break; }
-        nr += dr; nc += dc;
-      }
-    }
-  }
-  return moves;
-}
-
-function isAttacked(b, tr, tc, bySide) {
-  for (let r=0; r<8; r++) for (let c=0; c<8; c++) {
-    if (sideOf(b[r][c]) !== bySide) continue;
-    const pm = pseudoMoves(b, r, c, {K:false,Q:false,k:false,q:false}, null);
-    if (pm.some(m => m.to[0] === tr && m.to[1] === tc)) return true;
-  }
-  return false;
-}
-
-function findKing(b, side) {
-  const k = side === 'w' ? 'K' : 'k';
-  for (let r=0; r<8; r++) for (let c=0; c<8; c++) if (b[r][c] === k) return [r,c];
-  return null;
-}
-
-function applyMoveRaw(b, m, cast) {
-  const nb = b.map(r => [...r]), ncast = { ...cast };
-  const [fr, fc] = m.from, [tr, tc] = m.to;
-  const p = nb[fr][fc], side = sideOf(p);
-  nb[tr][tc] = m.prom ? (side === 'w' ? 'Q' : 'q') : p;
-  nb[fr][fc] = '.';
-  if (m.enPassant) nb[fr][tc] = '.';
-  if (m.castle === 'K') { nb[7][5] = 'R'; nb[7][7] = '.'; }
-  if (m.castle === 'Q') { nb[7][3] = 'R'; nb[7][0] = '.'; }
-  if (m.castle === 'k') { nb[0][5] = 'r'; nb[0][7] = '.'; }
-  if (m.castle === 'q') { nb[0][3] = 'r'; nb[0][0] = '.'; }
-
-  if (p === 'K') { ncast.K = false; ncast.Q = false; }
-  if (p === 'k') { ncast.k = false; ncast.q = false; }
-  if (fr===7 && fc===0 || tr===7 && tc===0) ncast.Q = false;
-  if (fr===7 && fc===7 || tr===7 && tc===7) ncast.K = false;
-  if (fr===0 && fc===0 || tr===0 && tc===0) ncast.q = false;
-  if (fr===0 && fc===7 || tr===0 && tc===7) ncast.k = false;
-
-  const nep = m.double ? [(fr+tr)/2, fc] : null;
-  return { board: nb, castling: ncast, ep: nep };
-}
-
-function getAllLegalMoves(b, side, cast, epSq) {
-  const opp = side === 'w' ? 'b' : 'w', legal = [];
-  for (let r=0; r<8; r++) for (let c=0; c<8; c++) {
-    if (sideOf(b[r][c]) !== side) continue;
-    for (const m of pseudoMoves(b, r, c, cast, epSq)) {
-      if (m.castle) {
-        if (isAttacked(b, r, 4, opp)) continue;
-        const passCol = m.castle.toLowerCase() === 'k' ? 5 : 3;
-        if (isAttacked(b, r, passCol, opp)) continue;
-      }
-      const next = applyMoveRaw(b, m, cast);
-      const kp = findKing(next.board, side);
-      if (kp && !isAttacked(next.board, kp[0], kp[1], opp)) legal.push(m);
-    }
-  }
-  return legal;
-}
-
-function makeMove(m) {
-  history.push(cloneState());
-  const next = applyMoveRaw(board, m, castling);
-  board = next.board; castling = next.castling; ep = next.ep;
-  lastMove = { from: m.from, to: m.to };
-  turn = turn === 'w' ? 'b' : 'w';
-  selected = null; legalMoves = [];
-  const mode = document.getElementById('mode').value;
-  const autoFlip = document.getElementById('autoFlip').checked;
-  flipped = (mode === 'irl' && autoFlip && turn === 'b');
-  render();
-
-  if (mode === 'bot' && turn === 'b') {
-    setTimeout(botMove, 220);
-  }
-}
-
-function evaluate(b) {
-  let score = 0;
-  for (let r=0; r<8; r++) for (let c=0; c<8; c++) {
-    const p = b[r][c];
-    if (p === '.') continue;
-    const v = VALS[p.toLowerCase()] + (3.5 - Math.abs(3.5 - c)) * 4 + (3.5 - Math.abs(3.5 - r)) * 4;
-    score += isWhite(p) ? v : -v;
-  }
-  return score;
-}
-
-function minimax(b, depth, alpha, beta, maximizing, cast, epSq) {
-  const side = maximizing ? 'w' : 'b';
-  const moves = getAllLegalMoves(b, side, cast, epSq);
-  if (depth === 0 || moves.length === 0) {
-    if (moves.length === 0) {
-      const kp = findKing(b, side), opp = maximizing ? 'b' : 'w';
-      if (kp && isAttacked(b, kp[0], kp[1], opp)) return maximizing ? -99999 - depth : 99999 + depth;
-      return 0;
-    }
-    return evaluate(b);
-  }
-  moves.sort((a, z) => (b[z.to[0]][z.to[1]] !== '.' ? 1 : 0) - (b[a.to[0]][a.to[1]] !== '.' ? 1 : 0));
-
-  if (maximizing) {
-    let best = -Infinity;
-    for (const m of moves) {
-      const nxt = applyMoveRaw(b, m, cast);
-
-best = Math.max(best, minimax(nxt.board, depth-1, alpha, beta, false, nxt.castling, nxt.ep));
-alpha = Math.max(alpha, best);
-if (beta <= alpha) break;
-}
-return best;
-} else {
-let best = Infinity;
-for (const m of moves) {
-const nxt = applyMoveRaw(b, m, cast);
-best = Math.min(best, minimax(nxt.board, depth-1, alpha, beta, true, nxt.castling, nxt.ep));
-beta = Math.min(beta, best);
-if (beta <= alpha) break;
-}
-return best;
-}
-}
-function botMove() {
-const moves = getAllLegalMoves(board, 'b', castling, ep);
-if (!moves.length) return;
-const depth = parseInt(document.getElementById('difficulty').value, 10);
-let bestScore = Infinity, bestMoves = [];
-for (const m of moves) {
-const nxt = applyMoveRaw(board, m, castling);
-const score = minimax(nxt.board, depth - 1, -Infinity, Infinity, true, nxt.castling, nxt.ep);
-if (score < bestScore) { bestScore = score; bestMoves = [m]; }
-else if (score === bestScore) bestMoves.push(m);
-}
-makeMove(bestMoves[Math.floor(Math.random() * bestMoves.length)]);
-}
-function onSquareClick(r, c) {
-const mode = document.getElementById('mode').value;
-if (mode === 'bot' && turn === 'b') return;
-const chosen = legalMoves.find(m => m.to[0] === r && m.to[1] === c);
-if (chosen) { makeMove(chosen); return; }
-if (sideOf(board[r][c]) === turn) {
-selected = [r, c];
-legalMoves = getAllLegalMoves(board, turn, castling, ep).filter(m => m.from[0] === r && m.from[1] === c);
-} else {
-selected = null; legalMoves = [];
-}
-render();
-}
-function render() {
-const boardEl = document.getElementById('board');
-boardEl.innerHTML = '';
-const allLegal = getAllLegalMoves(board, turn, castling, ep);
-const kp = findKing(board, turn);
-const inCheck = kp && isAttacked(board, kp[0], kp[1], turn === 'w' ? 'b' : 'w');
-const statusEl = document.getElementById('status');
-if (allLegal.length === 0) {
-statusEl.textContent = inCheck
-? Checkmate! ${turn === 'w' ? 'Black' : 'White'} wins!
-: 'Stalemate — Draw!';
-} else {
-const who = turn === 'w' ? 'White' : 'Black';
-statusEl.textContent = ${who} to move${inCheck ? ' (Check!)' : ''};
-}
-for (let i=0; i<8; i++) {
-for (let j=0; j<8; j++) {
-const r = flipped ? 7 - i : i;
-const c = flipped ? 7 - j : j;
-const sq = document.createElement('div');
-sq.className = 'sq ' + ((r + c) % 2 === 0 ? 'light' : 'dark');
-if (selected && selected[0] === r && selected[1] === c) sq.classList.add('selected');
-if (lastMove && ((lastMove.from[0]===r && lastMove.from[1]===c) || (lastMove.to[0]===r && lastMove.to[1]===c))) {
-sq.classList.add('last-move');
-}
-const hintMove = legalMoves.find(m => m.to[0] === r && m.to[1] === c);
-if (hintMove) sq.classList.add(board[r][c] !== '.' ? 'capture-hint' : 'hint');
-const p = board[r][c];
-if (p !== '.') {
-const span = document.createElement('span');
-span.textContent = PIECES[p];
-span.className = isWhite(p) ? 'white-piece' : 'black-piece';
-sq.appendChild(span);
-}
-sq.onclick = () => onSquareClick(r, c);
-boardEl.appendChild(sq);
-}
-}
-}
-document.getElementById('newBtn').onclick = initGame;
-document.getElementById('undoBtn').onclick = () => {
-if (!history.length) return;
-const mode = document.getElementById('mode').value;
-restoreState(history.pop());
-if (mode === 'bot' && turn === 'b' && history.length) restoreState(history.pop());
-selected = null; legalMoves = [];
-flipped = (mode === 'irl' && document.getElementById('autoFlip').checked && turn === 'b');
-render();
-};
-document.getElementById('mode').onchange = () => { flipped = false; initGame(); };
-document.getElementById('autoFlip').onchange = () => {
-const mode = document.getElementById('mode').value;
-flipped = (mode === 'irl' && document.getElementById('autoFlip').checked && turn === 'b');
-render();
-};
-initGame();
+</html>
