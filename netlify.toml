@@ -1,6 +1,0 @@
-[build]
-  command = "bun install && bun run lint && bun run test && bun run build"
-  publish = "dist"
-
-# Security headers (COOP/COEP + CSP) live in public/_headers, which the build
-# copies to dist/_headers; server.js reads the same file. Do not repeat them here.
